@@ -1,0 +1,31 @@
+name: build-release
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [macos-14, ubuntu-22.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: 1.2.17
+      - run: bun install
+      - name: Build server
+        working-directory: packages/mcp-server
+        run: |
+          case "${{ matrix.os }}" in
+            macos-14) bun run build:mac-arm64 ;;
+            ubuntu-22.04) bun run build:linux ;;
+            windows-2022) bun run build:windows ;;
+          esac
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-server-${{ matrix.os }}
+          path: packages/mcp-server/dist/*

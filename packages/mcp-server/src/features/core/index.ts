@@ -2,11 +2,14 @@ import { logger, type ToolRegistry, ToolRegistryClass } from "$/shared";
 import { loadVaultsConfig, type LoadedConfig } from "$/shared/configManager"; // Import the new config loader and type
 import { type VaultConfigEntry } from "$/types/config"; // Import VaultConfigEntry type
 import { Server } from "@modelcontextprotocol/sdk/server/index.js"; // Removed 'type Tool' import
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+// Use a dual-mode stdio transport that supports both NDJSON and LSP Content-Length framing
+import { MixedStdioServerTransport } from "$/shared/mixedStdio";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { type } from "arktype"; // Added ArkType
+import { registerCommandsTools } from "../commands";
 import { registerFetchTool } from "../fetch";
 import { registerLocalRestApiTools } from "../local-rest-api"; // Fixed typo here
+import { registerPeriodicNotesTools } from "../periodic-notes";
 import { setupObsidianPrompts } from "../prompts";
 import { registerSmartConnectionsTools } from "../smart-connections";
 import { registerTemplaterTools } from "../templates";
@@ -48,7 +51,7 @@ export class ObsidianMcpServer {
       },
       {
         capabilities: {
-          tools: {},
+          tools: { listChanged: true },
           prompts: {},
         },
       },
@@ -184,8 +187,10 @@ export class ObsidianMcpServer {
     // Pass 'this' (ObsidianMcpServer instance) to all feature setup/registration functions
     // to provide access to vault configurations via getVaultConfig.
     setupObsidianPrompts(this.server, this); // Pass ObsidianMcpServer instance
+    registerCommandsTools(this.tools, this); // Pass ObsidianMcpServer instance
     registerFetchTool(this.tools, this); // Pass ObsidianMcpServer instance
     registerLocalRestApiTools(this.tools, this); // Fixed typo here
+    registerPeriodicNotesTools(this.tools, this); // Pass ObsidianMcpServer instance
     registerSmartConnectionsTools(this.tools, this); // Pass ObsidianMcpServer instance
     registerTemplaterTools(this.tools, this); // Pass ObsidianMcpServer instance
 
@@ -247,7 +252,7 @@ export class ObsidianMcpServer {
     });
 
     logger.debug("ObsidianMcpServer: Starting server transport connection...");
-    const transport = new StdioServerTransport();
+    const transport = new MixedStdioServerTransport();
     try {
       await this.server.connect(transport);
       logger.debug("ObsidianMcpServer: Server started successfully and connected to transport.");
